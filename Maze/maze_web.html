@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A MAZE</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d1117;
+      color: #c9d1d9;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px 16px 40px;
+    }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 20px; }
+    .header h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      letter-spacing: 10px;
+      font-weight: 900;
+      background: linear-gradient(135deg, #58a6ff 0%, #bc8cff 60%, #ff7b72 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .header p { color: #6e7681; font-size: 0.88rem; margin-top: 6px; }
+
+    /* ── Difficulty Selector ── */
+    .difficulty-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .diff-btn {
+      padding: 9px 26px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+      background: #161b22;
+    }
+    .diff-btn.easy   { color: #3fb950; border-color: #238636; }
+    .diff-btn.medium { color: #d29922; border-color: #9e6a03; }
+    .diff-btn.hard   { color: #f85149; border-color: #da3633; }
+
+    .diff-btn.easy.active,   .diff-btn.easy:hover   { background: #238636; color: #fff; box-shadow: 0 0 14px #23863655; }
+    .diff-btn.medium.active, .diff-btn.medium:hover { background: #9e6a03; color: #fff; box-shadow: 0 0 14px #9e6a0355; }
+    .diff-btn.hard.active,   .diff-btn.hard:hover   { background: #da3633; color: #fff; box-shadow: 0 0 14px #da363355; }
+
+    /* ── Game Wrapper ── */
+    .game-wrapper {
+      position: relative;
+      line-height: 0;
+    }
+
+    canvas {
+      display: block;
+      border-radius: 6px;
+      border: 1px solid #21262d;
+    }
+
+    /* ── Win Overlay ── */
+    .win-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(13, 17, 23, 0.9);
+      backdrop-filter: blur(6px);
+      border-radius: 6px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .win-overlay.show { display: flex; }
+
+    .win-trophy { font-size: clamp(2.5rem, 7vw, 4rem); line-height: 1; }
+    .win-title {
+      font-size: clamp(1.8rem, 5vw, 2.6rem);
+      font-weight: 900;
+      background: linear-gradient(135deg, #ffd700, #ff9500);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .win-overlay.gameover .win-title {
+      background: linear-gradient(135deg, #f85149, #ff9f43);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+    .win-sub { color: #8b949e; font-size: 1rem; margin-top: 2px; }
+    .win-record {
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #ffd700;
+      background: rgba(255, 215, 0, 0.1);
+      border: 1px solid rgba(255, 215, 0, 0.3);
+      border-radius: 4px;
+      padding: 3px 10px;
+      display: none;
+    }
+    .win-record.show { display: inline-block; }
+    .win-again {
+      margin-top: 12px;
+      padding: 10px 36px;
+      background: #1f6feb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+    .win-again:hover { background: #388bfd; box-shadow: 0 0 16px #1f6feb66; }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .ctrl-btn {
+      padding: 7px 18px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #8b949e;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .ctrl-btn:hover { background: #21262d; color: #c9d1d9; border-color: #58a6ff; }
+    .ctrl-btn.on    { background: #0d2340; color: #58a6ff; border-color: #58a6ff; }
+    .ctrl-btn:disabled { opacity: 0.38; cursor: default; pointer-events: none; }
+
+    /* ── Scoreboard ── */
+    .scoreboard {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      margin-top: 16px;
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .score-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 24px;
+      gap: 4px;
+      transition: background 0.15s;
+    }
+    .score-col:not(:last-child) { border-right: 1px solid #21262d; }
+    .score-col.active-col { background: #0d2340; }
+
+    .score-diff {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+    .score-col.easy   .score-diff { color: #3fb950; }
+    .score-col.medium .score-diff { color: #d29922; }
+    .score-col.hard   .score-diff { color: #f85149; }
+
+    .score-val {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #c9d1d9;
+      min-width: 2ch;
+      text-align: center;
+    }
+    .score-label {
+      font-size: 0.66rem;
+      color: #6e7681;
+      letter-spacing: 0.5px;
+    }
+    .score-col.active-col .score-val  { color: #58a6ff; }
+
+    /* ── Countdown Timer ── */
+    .timer-bar {
+      margin-top: 14px;
+      font-size: 2.2rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 3px;
+      color: #c9d1d9;
+      transition: color 0.3s;
+    }
+    .timer-bar.warn   { color: #d29922; }
+    .timer-bar.danger { color: #f85149; animation: timerPulse 0.45s infinite alternate; }
+    @keyframes timerPulse { to { opacity: 0.25; } }
+
+    /* ── Stats row ── */
+    .stats {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: #6e7681;
+      display: flex;
+      gap: 18px;
+    }
+    .stats b { color: #c9d1d9; }
+
+    /* ── Key Hints ── */
+    .keyhints {
+      margin-top: 12px;
+      font-size: 0.74rem;
+      color: #444d56;
+      text-align: center;
+      line-height: 1.9;
+    }
+    kbd {
+      display: inline-block;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-size: 0.7rem;
+      color: #8b949e;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>A MAZE</h1>
+    <p>Guide the mouse 🐭 to the cheese 🧀</p>
+  </div>
+
+  <div class="difficulty-row">
+    <button class="diff-btn easy   active" onclick="startGame('easy')">Easy</button>
+    <button class="diff-btn medium"        onclick="startGame('medium')">Medium</button>
+    <button class="diff-btn hard"          onclick="startGame('hard')">Hard</button>
+  </div>
+
+  <div class="game-wrapper">
+    <canvas id="canvas"></canvas>
+    <div class="win-overlay" id="winOverlay">
+      <div class="win-trophy" id="overlayIcon">🏆</div>
+      <div class="win-title"  id="overlayTitle">You Win!</div>
+      <div class="win-sub"    id="winSub"></div>
+      <div class="win-record" id="winRecord">NEW RECORD</div>
+      <button class="win-again" onclick="startGame(state.diff)">Play Again</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="hintBtn"  onclick="toggleHint()">Hint (H)</button>
+    <button class="ctrl-btn" id="solveBtn" onclick="startAutoSolve()">Auto-solve (P)</button>
+    <button class="ctrl-btn"               onclick="startGame(state.diff)">New Maze (R)</button>
+  </div>
+
+  <!-- High-score scoreboard (all 3 difficulties, persists for session) -->
+  <div class="scoreboard">
+    <div class="score-col easy active-col" id="col-easy">
+      <span class="score-diff">Easy</span>
+      <span class="score-val"  id="best-easy">—</span>
+      <span class="score-label">best time</span>
+    </div>
+    <div class="score-col medium" id="col-medium">
+      <span class="score-diff">Medium</span>
+      <span class="score-val"  id="best-medium">—</span>
+      <span class="score-label">best time</span>
+    </div>
+    <div class="score-col hard" id="col-hard">
+      <span class="score-diff">Hard</span>
+      <span class="score-val"  id="best-hard">—</span>
+      <span class="score-label">best time</span>
+    </div>
+  </div>
+
+  <div class="timer-bar" id="timerBar">—</div>
+
+  <div class="stats">
+    Moves: <b id="moveStat">0</b>
+  </div>
+
+  <p class="keyhints">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> to move
+    &nbsp;·&nbsp; click / tap anywhere to navigate there
+    <br>
+    <kbd>H</kbd> hint &nbsp;·&nbsp; <kbd>P</kbd> auto-solve &nbsp;·&nbsp; <kbd>R</kbd> new maze
+  </p>
+
+<script>
+// ─────────────────────────────────────────────
+// Config
+// ─────────────────────────────────────────────
+const DIFFICULTIES = {
+  easy:   { n: 6,  label: 'Easy',   timeLimit: 60_000  },  // 1:00
+  medium: { n: 12, label: 'Medium', timeLimit: 120_000 },  // 2:00
+  hard:   { n: 20, label: 'Hard',   timeLimit: 180_000 },  // 3:00
+};
+
+const C = {
+  wall:       '#1c2633',
+  floor:      '#0d1117',
+  trail:      '#0f1c2e',
+  trailDot:   '#1f3a5f',
+  hint:       'rgba(88, 166, 255, 0.18)',
+  hintBorder: 'rgba(88, 166, 255, 0.55)',
+  hover:      'rgba(255, 255, 255, 0.06)',
+  navPath:    'rgba(188, 140, 255, 0.18)',  // purple tint for click-nav path preview
+};
+
+// ─────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────
+const state = {
+  diff:       'easy',
+  grid:       null,
+  rows:       0,
+  cols:       0,
+  cell:       0,
+  player:     [1, 1],
+  cheese:     [1, 1],
+  trailSet:   new Set(),
+  hints:      [],
+  showHint:   false,
+  moves:      0,
+  // auto-solve
+  solving:    false,
+  solveTimer: null,
+  // click-to-navigate
+  navigating:  false,
+  navTimer:    null,
+  navPath:     [],     // current click-nav path being walked
+  // hover cell (for cursor feedback)
+  hoverCell:  null,
+  // countdown
+  timeRemaining: 0,      // ms left on the clock
+  timerInterval: null,
+  gameOver:      false,  // true after win or time's up
+  // session high scores: fastest completion time in ms (lower = better)
+  bests: { easy: Infinity, medium: Infinity, hard: Infinity },
+};
+
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+
+// ─────────────────────────────────────────────
+// Maze Generation — identical DFS logic to Python
+// ─────────────────────────────────────────────
+function generateMaze(n) {
+  const rows = 2 * n + 1, cols = 2 * n + 1;
+  const grid = Array.from({ length: rows }, () => Array(cols).fill('X'));
+  grid[1][1] = 'O';
+  const stack = [[1, 1]];
+
+  while (stack.length > 0) {
+    const [r, c] = stack[stack.length - 1];
+    const dirs = [[-2, 0], [2, 0], [0, -2], [0, 2]];
+    shuffle(dirs);
+    let moved = false;
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 1 && nr < rows - 1 && nc >= 1 && nc < cols - 1 && grid[nr][nc] === 'X') {
+        grid[r + dr / 2][c + dc / 2] = 'O';
+        grid[nr][nc] = 'O';
+        stack.push([nr, nc]);
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) stack.pop();
+  }
+  return grid;
+}
+
+// ─────────────────────────────────────────────
+// BFS Pathfinding
+// ─────────────────────────────────────────────
+function bfsPath(start, end) {
+  const [sr, sc] = start, [er, ec] = end;
+  const parent   = new Map([[`${sr},${sc}`, null]]);
+  const queue    = [[sr, sc]];
+
+  while (queue.length > 0) {
+    const [r, c] = queue.shift();
+    if (r === er && c === ec) {
+      const path = [];
+      let key = `${er},${ec}`;
+      while (key !== null) {
+        const [pr, pc] = key.split(',').map(Number);
+        path.push([pr, pc]);
+        key = parent.get(key);
+      }
+      return path.reverse();
+    }
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const nr = r + dr, nc = c + dc, key = `${nr},${nc}`;
+      if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols &&
+          state.grid[nr][nc] !== 'X' && !parent.has(key)) {
+        parent.set(key, `${r},${c}`);
+        queue.push([nr, nc]);
+      }
+    }
+  }
+  return [];
+}
+
+// ─────────────────────────────────────────────
+// Rendering
+// ─────────────────────────────────────────────
+function draw() {
+  const { grid, rows, cols, cell, player, cheese, trailSet,
+          hints, showHint, navPath, navigating, hoverCell } = state;
+
+  const hintSet = showHint  ? new Set(hints.map(([r,c])    => `${r},${c}`)) : null;
+  const navSet  = navigating ? new Set(navPath.map(([r,c]) => `${r},${c}`)) : null;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * cell, y = r * cell;
+
+      if (grid[r][c] === 'X') {
+        ctx.fillStyle = C.wall;
+        ctx.fillRect(x, y, cell, cell);
+        // subtle bevel
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x, y + cell - 2, cell, 2);
+        ctx.fillRect(x + cell - 2, y, 2, cell);
+      } else {
+        // Floor / trail
+        ctx.fillStyle = trailSet.has(`${r},${c}`) ? C.trail : C.floor;
+        ctx.fillRect(x, y, cell, cell);
+
+        // Trail dot
+        if (trailSet.has(`${r},${c}`) && cell >= 10) {
+          ctx.fillStyle = C.trailDot;
+          ctx.beginPath();
+          ctx.arc(x + cell / 2, y + cell / 2, Math.max(1, cell * 0.12), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Click-nav path (purple)
+        if (navSet && navSet.has(`${r},${c}`)) {
+          ctx.fillStyle = C.navPath;
+          ctx.fillRect(x, y, cell, cell);
+        }
+
+        // Hint overlay (blue)
+        if (hintSet && hintSet.has(`${r},${c}`)) {
+          ctx.fillStyle = C.hint;
+          ctx.fillRect(x, y, cell, cell);
+          if (cell >= 12) {
+            ctx.strokeStyle = C.hintBorder;
+            ctx.lineWidth   = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+          }
+        }
+
+        // Hover highlight (mouse cursor position)
+        if (hoverCell && hoverCell[0] === r && hoverCell[1] === c) {
+          ctx.fillStyle = C.hover;
+          ctx.fillRect(x, y, cell, cell);
+        }
+      }
+    }
+  }
+
+  // Cheese 🧀 then player 🐭 (player drawn on top)
+  drawEmoji(cheese[1], cheese[0], '🧀');
+  drawEmoji(player[1], player[0], '🐭');
+}
+
+function drawEmoji(col, row, emoji) {
+  const { cell } = state;
+  const size = Math.max(10, cell - (cell > 20 ? 4 : 2));
+  ctx.font         = `${size}px serif`;
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, col * cell + cell / 2, row * cell + cell / 2);
+}
+
+// ─────────────────────────────────────────────
+// Game Setup
+// ─────────────────────────────────────────────
+function startGame(diff) {
+  cancelNavigation();
+  cancelAutoSolve();
+
+  state.diff = diff;
+  const cfg  = DIFFICULTIES[diff];
+  const size = 2 * cfg.n + 1;
+  const maxPx = Math.min(600, window.innerWidth - 32);
+  const cell  = Math.floor(maxPx / size);
+
+  state.grid      = generateMaze(cfg.n);
+  state.rows      = size;
+  state.cols      = size;
+  state.cell      = cell;
+  state.player    = [1, 1];
+  state.cheese    = [size - 2, size - 2];
+  state.trailSet  = new Set(['1,1']);
+  state.showHint  = false;
+  state.moves     = 0;
+  state.hoverCell = null;
+  state.hints     = bfsPath(state.player, state.cheese);
+
+  canvas.width  = size * cell;
+  canvas.height = size * cell;
+
+  // Reset and start countdown
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  state.timeRemaining = cfg.timeLimit;
+  state.gameOver      = false;
+  updateTimerDisplay();
+  state.timerInterval = setInterval(tickCountdown, 100);
+
+  // UI refresh
+  document.getElementById('moveStat').textContent = 0;
+  document.getElementById('winOverlay').classList.remove('show');
+  document.getElementById('hintBtn').classList.remove('on');
+  document.getElementById('solveBtn').disabled = false;
+
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.diff-btn.${diff}`).classList.add('active');
+
+  // Highlight active scoreboard column
+  document.querySelectorAll('.score-col').forEach(el => el.classList.remove('active-col'));
+  document.getElementById(`col-${diff}`).classList.add('active-col');
+
+  draw();
+}
+
+// ─────────────────────────────────────────────
+// Countdown Logic
+// ─────────────────────────────────────────────
+function tickCountdown() {
+  state.timeRemaining = Math.max(0, state.timeRemaining - 100);
+  updateTimerDisplay();
+  if (state.timeRemaining <= 0) {
+    clearInterval(state.timerInterval);
+    state.timerInterval = null;
+    showGameOver();
+  }
+}
+
+function updateTimerDisplay() {
+  const bar = document.getElementById('timerBar');
+  bar.textContent = formatTime(state.timeRemaining);
+  bar.classList.toggle('warn',   state.timeRemaining <= 15_000 && state.timeRemaining > 5_000);
+  bar.classList.toggle('danger', state.timeRemaining <= 5_000);
+}
+
+// ─────────────────────────────────────────────
+// Player Movement (single step)
+// ─────────────────────────────────────────────
+function step(dr, dc) {
+  if (state.gameOver) return;
+  const [r, c] = state.player;
+  const nr = r + dr, nc = c + dc;
+  if (nr < 0 || nr >= state.rows || nc < 0 || nc >= state.cols) return;
+  if (state.grid[nr][nc] === 'X') return;
+
+  state.player = [nr, nc];
+  state.trailSet.add(`${nr},${nc}`);
+  state.moves++;
+  document.getElementById('moveStat').textContent = state.moves;
+
+  if (state.showHint) state.hints = bfsPath(state.player, state.cheese);
+
+  draw();
+  if (nr === state.cheese[0] && nc === state.cheese[1]) setTimeout(showWin, 120);
+}
+
+// ─────────────────────────────────────────────
+// Click-to-Navigate
+// ─────────────────────────────────────────────
+function navigateTo(target) {
+  if (state.gameOver) return;
+  cancelNavigation();
+  if (state.solving) return; // auto-solve takes priority
+
+  const path = bfsPath(state.player, target);
+  if (path.length <= 1) return; // already there or unreachable
+
+  state.navigating = true;
+  state.navPath    = path.slice(1); // exclude current position
+  let idx = 0;
+
+  // Speed: faster than auto-solve, snappy feel
+  const speed = state.diff === 'hard' ? 35 : state.diff === 'medium' ? 45 : 55;
+
+  function tick() {
+    if (idx >= state.navPath.length) { state.navigating = false; state.navPath = []; draw(); return; }
+
+    const [nr, nc] = state.navPath[idx];
+    state.player = [nr, nc];
+    state.trailSet.add(`${nr},${nc}`);
+    state.moves++;
+    document.getElementById('moveStat').textContent = state.moves;
+
+    if (state.showHint) state.hints = bfsPath(state.player, state.cheese);
+
+    // Update navPath to remaining steps for the purple preview
+    state.navPath = state.navPath.slice(idx + 1);
+    idx = 0;
+    draw();
+
+    if (nr === state.cheese[0] && nc === state.cheese[1]) {
+      state.navigating = false;
+      state.navPath    = [];
+      setTimeout(showWin, 150);
+      return;
+    }
+    state.navTimer = setTimeout(tick, speed);
+  }
+  tick();
+}
+
+function cancelNavigation() {
+  if (state.navTimer) { clearTimeout(state.navTimer); state.navTimer = null; }
+  state.navigating = false;
+  state.navPath    = [];
+}
+
+// ─────────────────────────────────────────────
+// Win Screen
+// ─────────────────────────────────────────────
+function showWin() {
+  const { moves, diff, bests, timeRemaining } = state;
+  state.gameOver = true;
+
+  // Stop the timer
+  if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+
+  const elapsed  = DIFFICULTIES[diff].timeLimit - timeRemaining;
+  const isRecord = elapsed < bests[diff];
+  if (isRecord) { bests[diff] = elapsed; updateScoreboard(); }
+
+  const overlay = document.getElementById('winOverlay');
+  overlay.classList.remove('gameover');
+  document.getElementById('overlayIcon').textContent  = '🏆';
+  document.getElementById('overlayTitle').textContent = 'You Win!';
+  document.getElementById('winSub').textContent =
+    `Solved in ${formatTime(elapsed)} · ${moves} move${moves !== 1 ? 's' : ''}`;
+  document.getElementById('winRecord').classList.toggle('show', isRecord);
+  overlay.classList.add('show');
+}
+
+function showGameOver() {
+  cancelNavigation();
+  state.gameOver = true;
+  state.solving  = false;
+
+  const overlay = document.getElementById('winOverlay');
+  overlay.classList.add('gameover');
+  document.getElementById('overlayIcon').textContent  = '⏰';
+  document.getElementById('overlayTitle').textContent = "Time's Up!";
+  document.getElementById('winSub').textContent =
+    `${state.moves} move${state.moves !== 1 ? 's' : ''} made — so close!`;
+  document.getElementById('winRecord').classList.remove('show');
+  overlay.classList.add('show');
+}
+
+// ─────────────────────────────────────────────
+// Scoreboard
+// ─────────────────────────────────────────────
+function updateScoreboard() {
+  for (const diff of ['easy', 'medium', 'hard']) {
+    const b = state.bests[diff];
+    document.getElementById(`best-${diff}`).textContent = b === Infinity ? '—' : formatTime(b);
+  }
+}
+
+function formatTime(ms) {
+  const totalSec = ms / 1000;
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  if (m === 0) return s.toFixed(1) + 's';
+  return `${m}:${String(Math.floor(s)).padStart(2, '0')}`;
+}
+
+// ─────────────────────────────────────────────
+// Hint
+// ─────────────────────────────────────────────
+function toggleHint() {
+  state.showHint = !state.showHint;
+  if (state.showHint) state.hints = bfsPath(state.player, state.cheese);
+  document.getElementById('hintBtn').classList.toggle('on', state.showHint);
+  draw();
+}
+
+// ─────────────────────────────────────────────
+// Auto-solve
+// ─────────────────────────────────────────────
+function cancelAutoSolve() {
+  if (state.solveTimer) { clearTimeout(state.solveTimer); state.solveTimer = null; }
+  state.solving = false;
+}
+
+function startAutoSolve() {
+  if (state.solving) return;
+  cancelNavigation();
+  state.solving  = true;
+  state.showHint = false;
+  document.getElementById('hintBtn').classList.remove('on');
+  document.getElementById('solveBtn').disabled = true;
+
+  const path  = bfsPath(state.player, state.cheese);
+  const speed = state.diff === 'hard' ? 50 : state.diff === 'medium' ? 70 : 100;
+  let   step  = 1;
+
+  function tick() {
+    if (step >= path.length) { state.solving = false; return; }
+    state.player = path[step];
+    state.trailSet.add(`${state.player[0]},${state.player[1]}`);
+    state.moves++;
+    document.getElementById('moveStat').textContent = state.moves;
+    draw();
+    if (state.player[0] === state.cheese[0] && state.player[1] === state.cheese[1]) {
+      state.solving = false;
+      setTimeout(showWin, 200);
+      return;
+    }
+    step++;
+    state.solveTimer = setTimeout(tick, speed);
+  }
+  tick();
+}
+
+// ─────────────────────────────────────────────
+// Keyboard Input
+// ─────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  const map = {
+    ArrowUp:    [-1,  0], w: [-1,  0], W: [-1,  0],
+    ArrowDown:  [ 1,  0], s: [ 1,  0], S: [ 1,  0],
+    ArrowLeft:  [ 0, -1], a: [ 0, -1], A: [ 0, -1],
+    ArrowRight: [ 0,  1], d: [ 0,  1], D: [ 0,  1],
+  };
+  if (map[e.key]) {
+    e.preventDefault();
+    if (state.solving) return;
+    cancelNavigation();    // keyboard cancels click-nav
+    step(...map[e.key]);
+    return;
+  }
+  if (e.key === 'h' || e.key === 'H') { toggleHint();           return; }
+  if (e.key === 'p' || e.key === 'P') { startAutoSolve();       return; }
+  if (e.key === 'r' || e.key === 'R') { startGame(state.diff);  return; }
+});
+
+// ─────────────────────────────────────────────
+// Mouse / Trackpad Input
+// ─────────────────────────────────────────────
+function cellFromEvent(e) {
+  const rect = canvas.getBoundingClientRect();
+  const col  = Math.floor((e.clientX - rect.left)  / state.cell);
+  const row  = Math.floor((e.clientY - rect.top)   / state.cell);
+  return [row, col];
+}
+
+// Click → navigate to target cell
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  if (state.solving) return;
+  const [row, col] = cellFromEvent(e);
+  if (row < 0 || row >= state.rows || col < 0 || col >= state.cols) return;
+  if (state.grid[row][col] === 'X') return;
+  if (row === state.player[0] && col === state.player[1]) return;
+  navigateTo([row, col]);
+});
+
+// Hover → cursor feedback + highlight open cells
+canvas.addEventListener('mousemove', e => {
+  const [row, col] = cellFromEvent(e);
+  const inBounds   = row >= 0 && row < state.rows && col >= 0 && col < state.cols;
+  const isOpen     = inBounds && state.grid[row][col] !== 'X';
+
+  canvas.style.cursor = (isOpen && !state.solving) ? 'pointer' : 'default';
+
+  const prev = state.hoverCell;
+  state.hoverCell = isOpen ? [row, col] : null;
+
+  // Only redraw when hover cell changes (avoid constant redraws)
+  const prevKey = prev ? `${prev[0]},${prev[1]}` : null;
+  const currKey = state.hoverCell ? `${state.hoverCell[0]},${state.hoverCell[1]}` : null;
+  if (prevKey !== currKey) draw();
+});
+
+canvas.addEventListener('mouseleave', () => {
+  canvas.style.cursor = 'default';
+  if (state.hoverCell) { state.hoverCell = null; draw(); }
+});
+
+// ─────────────────────────────────────────────
+// Touch / Swipe Input
+// ─────────────────────────────────────────────
+let touchX = 0, touchY = 0;
+
+canvas.addEventListener('touchstart', e => {
+  touchX = e.touches[0].clientX;
+  touchY = e.touches[0].clientY;
+  e.preventDefault();
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - touchX;
+  const dy = e.changedTouches[0].clientY - touchY;
+
+  // Short tap → click-to-navigate
+  if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+    if (state.solving) return;
+    const rect = canvas.getBoundingClientRect();
+    const col  = Math.floor((e.changedTouches[0].clientX - rect.left) / state.cell);
+    const row  = Math.floor((e.changedTouches[0].clientY - rect.top)  / state.cell);
+    if (row >= 0 && row < state.rows && col >= 0 && col < state.cols &&
+        state.grid[row][col] !== 'X') {
+      navigateTo([row, col]);
+    }
+    e.preventDefault();
+    return;
+  }
+
+  // Swipe → single step
+  e.preventDefault();
+  if (state.solving) return;
+  cancelNavigation();
+  if (Math.abs(dx) > Math.abs(dy)) {
+    step(0, dx > 0 ? 1 : -1);
+  } else {
+    step(dy > 0 ? 1 : -1, 0);
+  }
+}, { passive: false });
+
+// ─────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+// ─────────────────────────────────────────────
+// Boot
+// ─────────────────────────────────────────────
+startGame('easy');
+</script>
+</body>
+</html>
